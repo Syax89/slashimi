@@ -1,4 +1,4 @@
-# A new version in package.json on main becomes a GitHub release and, once the store is connected, an appstore update.
+# A new version in package.json on main becomes a GitHub release and an appstore update, live at once.
 # There is no stored password: the store recognises this file, on main, through GitHub's short-lived token.
 # If you rename this file, update the store's dashboard too.
 name: Publish
@@ -16,6 +16,7 @@ concurrency:
 
 env:
   STORE: https://appstore-api.repebble.com
+  APP_ID: 5e5d187fe46243f9985c65aa # https://apps.repebble.com/5e5d187fe46243f9985c65aa
 
 jobs:
   # No id-token and no write access here, so that no dependency can ever publish anything.
@@ -75,10 +76,9 @@ jobs:
           gh release create "v$VERSION" slashimi.pbw --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Slashimi $VERSION" --notes-file notes.md
 
-  # Runs only when the repository variable PEBBLE_APP_ID holds the id of the store listing.
   store:
     needs: [build, github]
-    if: github.ref == 'refs/heads/main' && vars.PEBBLE_APP_ID != '' && needs.build.outputs.new == 'true'
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.new == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -90,7 +90,6 @@ jobs:
       - name: Upload to the store
         env:
           VERSION: ${{ needs.build.outputs.version }}
-          APP_ID: ${{ vars.PEBBLE_APP_ID }}
         run: |
           set -euo pipefail
           token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -111,11 +110,8 @@ jobs:
       id-token: write
     steps:
       - name: Check the connection
-        env:
-          APP_ID: ${{ vars.PEBBLE_APP_ID }}
         run: |
           set -euo pipefail
-          [ -n "$APP_ID" ] || { echo "::error::Set the repository variable PEBBLE_APP_ID first"; exit 1; }
           token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$STORE" | jq -er .value)
           echo "::add-mask::$token"
