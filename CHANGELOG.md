@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+Richer colours.
+
+- The palettes are more saturated, to make up for the e-paper display washing them out
+- New setting, Intensity: choose Soft to get the paler colours back
+
 ## 1.0.0
 
 First slice.

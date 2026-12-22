@@ -30,6 +30,7 @@ typedef struct {
   uint8_t dark, animation, speed;
   uint8_t slab[2];   // top, bottom
   uint8_t shake, bt_vibe;
+  uint8_t soft;      // added in 1.0.1: keep new fields at the end
 } Settings;
 
 static Settings s_set = {.speed = 1, .slab = {SLAB_DATE, SLAB_NONE}};
@@ -40,14 +41,23 @@ static bool s_capture;       // the outgoing screen still has to be copied
 static bool s_animating;
 static float s_p;
 
-static const uint32_t PALETTES[6][4] = {
+// The e-paper display washes colours out: the vivid set looks pastel on the wrist,
+// the soft one is the paler original.
+static const uint32_t PALETTES[2][6][4] = {{
+  {0xFF5555, 0xFFFF00, 0x00FFFF, 0xAA55FF},
+  {0x00FFFF, 0xFF55FF, 0xFFFF00, 0xFF5555},
+  {0xAA55FF, 0x00FF00, 0xFF5555, 0xFFFF00},
+  {0xFFFF00, 0x00FFFF, 0xFF55FF, 0x00FF00},
+  {0xFF55FF, 0xAA55FF, 0x00FF00, 0xFFFF00},
+  {0x00FF00, 0xFF5555, 0xAA55FF, 0xFF55FF},
+}, {
   {0xFFAAAA, 0xFFFFAA, 0xAAFFFF, 0xAAAAFF},
   {0xAAFFFF, 0xFFAAFF, 0xFFFFAA, 0xFFAAAA},
   {0xAAAAFF, 0xAAFFAA, 0xFFAAAA, 0xFFFFAA},
   {0xFFFFAA, 0xAAFFFF, 0xFFAAFF, 0xAAFFAA},
   {0xFFAAFF, 0xAAAAFF, 0xAAFFAA, 0xFFFFAA},
   {0xAAFFAA, 0xFFAAAA, 0xAAAAFF, 0xFFAAFF},
-};
+}};
 
 #define TEN(p) {RESOURCE_ID_##p##0, RESOURCE_ID_##p##1, RESOURCE_ID_##p##2, RESOURCE_ID_##p##3, RESOURCE_ID_##p##4, \
                 RESOURCE_ID_##p##5, RESOURCE_ID_##p##6, RESOURCE_ID_##p##7, RESOURCE_ID_##p##8, RESOURCE_ID_##p##9}
@@ -181,7 +191,7 @@ static void prv_panel(GContext *ctx, int which, int wday, int x, int y) {
 }
 
 static void prv_scene(GContext *ctx, const Face *f, bool small, int slide) {
-  const uint32_t *c = PALETTES[f->palette];
+  const uint32_t *c = PALETTES[s_set.soft][f->palette];
   const bool dark = s_set.dark;
   const int flip = f->palette % 2 ? 1 : -1;
   graphics_context_set_fill_color(ctx, dark ? GColorOxfordBlue : GColorFromHEX(c[0]));
@@ -235,7 +245,7 @@ static void prv_blades(GContext *ctx, GRect b, float p) {
   uint8_t tint[BANDS];
   for (int i = 0; i < BANDS; i++) {
     front[i] = (int)(-250 + 430 * prv_in_out(prv_seg(p, i * 0.07f, 0.5f + i * 0.07f)));
-    tint[i] = GColorFromHEX(PALETTES[s_to.palette][(i + 1) % 4]).argb;
+    tint[i] = GColorFromHEX(PALETTES[s_set.soft][s_to.palette][(i + 1) % 4]).argb;
   }
   const uint8_t edge = s_set.dark ? GColorBlack.argb : GColorOxfordBlue.argb, white = GColorWhite.argb;
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
@@ -379,6 +389,7 @@ static bool prv_shows(int kind) { return s_set.slab[0] == kind || s_set.slab[1] 
 // Subscribes only to what the settings need, to spare the battery
 static void prv_apply_settings(void) {
   s_set.palette = s_set.palette > 6 ? 0 : s_set.palette;
+  s_set.soft = s_set.soft ? 1 : 0;
   s_set.speed = s_set.speed > 2 ? 1 : s_set.speed;
   for (int i = 0; i < 2; i++) {
     if (s_set.slab[i] > SLAB_HEART || PBL_IF_ROUND_ELSE(s_set.slab[i] == SLAB_HEART, false)) { s_set.slab[i] = SLAB_NONE; }
@@ -411,6 +422,7 @@ static void prv_inbox(DictionaryIterator *iter, void *context) {
   prv_read_setting(iter, MESSAGE_KEY_BottomSlab, &s_set.slab[1]);
   prv_read_setting(iter, MESSAGE_KEY_Shake, &s_set.shake);
   prv_read_setting(iter, MESSAGE_KEY_BtVibe, &s_set.bt_vibe);
+  prv_read_setting(iter, MESSAGE_KEY_Soft, &s_set.soft);
   prv_apply_settings();
   persist_write_data(SETTINGS_KEY, &s_set, sizeof(s_set));
   s_from = s_to;

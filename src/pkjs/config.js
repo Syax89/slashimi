@@ -10,6 +10,8 @@ module.exports = function (it, hasHeartRate) {
       { type: 'select', messageKey: 'Palette', defaultValue: '0', label: t('Colori', 'Colours'),
         options: options([t('Cambiano ogni minuto', 'New every minute'), t('Melone', 'Melon'), t('Celeste', 'Sky'), t('Glicine', 'Wisteria'),
           t('Limone', 'Lemon'), t('Lavanda', 'Lavender'), t('Menta', 'Mint')]) },
+      { type: 'select', messageKey: 'Soft', defaultValue: '0', label: t('Intensità', 'Intensity'),
+        options: options([t('Vivace', 'Vivid'), t('Tenue', 'Soft')]) },
       { type: 'toggle', messageKey: 'Dark', defaultValue: false, label: t('Tema scuro', 'Dark theme') }
     ] },
     { type: 'section', items: [
