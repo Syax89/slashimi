@@ -12,7 +12,7 @@ Time, freshly sliced. An animated pastel watchface for **Pebble Time 2** and **P
 
 ## Install
 
-Open [`dist/Slashimi-1.0.0.pbw`](dist/Slashimi-1.0.0.pbw) on your phone with the Pebble app.
+Download `slashimi.pbw` from the [latest release](https://github.com/Syax89/slashimi/releases/latest) and open it on your phone with the Pebble app.
 
 ## Settings
 
@@ -44,6 +44,13 @@ pebble install --emulator emery    # or gabbro
 | `store/` | screenshots, icons and banner for the appstore |
 
 The digits are bitmaps because Pebble cannot tilt text. For the slash, the old screen is copied once, then every frame decides pixel by pixel whether it shows the new scene, a blade or the old copy.
+
+## Releasing
+
+1. Raise `version` in `package.json` and add a section with the same number to [`CHANGELOG.md`](CHANGELOG.md).
+2. Push to `main`.
+
+[`release.yml`](.github/workflows/release.yml) builds the package and creates the GitHub release. If the repository variable `PEBBLE_APP_ID` is set, it also sends the update to the Pebble appstore, live at once. Pushes that keep the version are only built.
 
 ## Licence
 

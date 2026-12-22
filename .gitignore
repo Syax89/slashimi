@@ -3,3 +3,5 @@ build/
 .lock-waf*
 screenshots/
 __pycache__/
+slashimi.pbw
+notes.md

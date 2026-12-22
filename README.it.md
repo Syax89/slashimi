@@ -10,7 +10,7 @@ L'ora, affettata fresca. Una watchface animata color pastello per **Pebble Time 
 
 ## Installazione
 
-Apri [`dist/Slashimi-1.0.0.pbw`](dist/Slashimi-1.0.0.pbw) sul telefono con l'app Pebble.
+Scarica `slashimi.pbw` dall'[ultima release](https://github.com/Syax89/slashimi/releases/latest) e aprilo sul telefono con l'app Pebble.
 
 ## Impostazioni
 

@@ -1,0 +1,125 @@
+# A new version in package.json on main becomes a GitHub release and, once the store is connected, an appstore update.
+# There is no stored password: the store recognises this file, on main, through GitHub's short-lived token.
+# If you rename this file, update the store's dashboard too.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # by hand: also checks the connection to the store, without uploading
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  STORE: https://appstore-api.repebble.com
+
+jobs:
+  # No id-token and no write access here, so that no dependency can ever publish anything.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      new: ${{ steps.new.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Build
+        id: build
+        run: tools/ci-build.sh
+      - name: Is this version new?
+        id: new
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          tag=$(git ls-remote --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/v$VERSION")
+          if [ -z "$tag" ]; then echo "new=true" >> "$GITHUB_OUTPUT"
+          else echo "new=false" >> "$GITHUB_OUTPUT"; echo "$VERSION is already out: built, nothing released." >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: |
+            slashimi.pbw
+            notes.md
+          if-no-files-found: error
+
+  github:
+    needs: build
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "v$VERSION" slashimi.pbw --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Slashimi $VERSION" --notes-file notes.md
+
+  # Runs only when the repository variable PEBBLE_APP_ID holds the id of the store listing.
+  store:
+    needs: [build, github]
+    if: github.ref == 'refs/heads/main' && vars.PEBBLE_APP_ID != '' && needs.build.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      - name: Upload to the store
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          APP_ID: ${{ vars.PEBBLE_APP_ID }}
+        run: |
+          set -euo pipefail
+          token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$STORE" | jq -er .value)
+          echo "::add-mask::$token"
+          curl -sS --fail-with-body -o answer.json -H "Authorization: Bearer $token" \
+            --form-string "version=$VERSION" --form-string "releaseNotes=$(cat notes.md)" --form-string "isPublished=true" \
+            -F "pbwFile=@slashimi.pbw" "$STORE/api/dashboard/apps/$APP_ID/releases" \
+            || { echo "::error::The store refused the release: $(jq -r '.error // "no reason given"' answer.json 2>/dev/null | head -c 300)"; exit 1; }
+          echo "Slashimi $VERSION is live on the Pebble appstore." >> "$GITHUB_STEP_SUMMARY"
+
+  # Started by hand: tells whether the store would accept this workflow. Reads only.
+  check-store:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Check the connection
+        env:
+          APP_ID: ${{ vars.PEBBLE_APP_ID }}
+        run: |
+          set -euo pipefail
+          [ -n "$APP_ID" ] || { echo "::error::Set the repository variable PEBBLE_APP_ID first"; exit 1; }
+          token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$STORE" | jq -er .value)
+          echo "::add-mask::$token"
+          # The answer is not printed: it holds account data, and this log is public.
+          curl -fsS -o me.json -H "Authorization: Bearer $token" "$STORE/api/v1/developer/me"
+          grep -qF "$APP_ID" me.json || { echo "::error::The store does not list Slashimi for this workflow"; exit 1; }
+          echo "The store accepts this workflow. Nothing was uploaded." >> "$GITHUB_STEP_SUMMARY"
