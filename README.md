@@ -50,7 +50,7 @@ The digits are bitmaps because Pebble cannot tilt text. For the slash, the old s
 1. Raise `version` in `package.json` and add a section with the same number to [`CHANGELOG.md`](CHANGELOG.md).
 2. Push to `main`.
 
-[`release.yml`](.github/workflows/release.yml) builds the package and creates the GitHub release. If the repository variable `PEBBLE_APP_ID` is set, it also sends the update to the Pebble appstore, live at once. Pushes that keep the version are only built.
+[`publish.yml`](.github/workflows/publish.yml) builds the package and creates the GitHub release. If the repository variable `PEBBLE_APP_ID` is set, it also sends the update to the Pebble appstore, live at once. Pushes that keep the version are only built.
 
 ## Licence
 

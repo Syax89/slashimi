@@ -1,7 +1,7 @@
 # A new version in package.json on main becomes a GitHub release and, once the store is connected, an appstore update.
 # There is no stored password: the store recognises this file, on main, through GitHub's short-lived token.
 # If you rename this file, update the store's dashboard too.
-name: Release
+name: Publish
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: release
+  group: publish
   cancel-in-progress: false
 
 env:
