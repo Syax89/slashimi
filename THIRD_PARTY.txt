@@ -1,0 +1,7 @@
+Slashimi includes or is built with:
+
+- Clay (@rebble/clay), the settings page. MIT License.
+  https://www.npmjs.com/package/@rebble/clay
+- Barlow Condensed Bold, by The Barlow Project Authors: the lettering of the
+  small panels is drawn from it at build time. SIL Open Font License 1.1.
+  https://github.com/jpt/barlow
